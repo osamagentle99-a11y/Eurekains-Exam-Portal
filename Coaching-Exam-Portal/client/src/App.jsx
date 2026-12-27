@@ -9,6 +9,7 @@ import StudentLayout from "./components/StudentLayout";
 import StudentDashboard from "./pages/StudentDashboard";
 import StudentExam from "./pages/StudentExam";
 import StudentResults from "./pages/StudentResults";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
 import AdminLayout from "./components/AdminLayout";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -19,7 +20,14 @@ function App() {
             <Route path="/" element={<Navigate to="/login" />} />
             <Route path="/login" element={<Login />} />
 
-            <Route path="/admin" element={<AdminLayout />}>
+            <Route
+                path="/admin"
+                element={
+                    <ProtectedRoute role="admin">
+                        <AdminLayout />
+                    </ProtectedRoute>
+                }
+            >
                 <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="students" element={<AdminStudents />} />
                 <Route path="classes" element={<AdminClasses />} />
@@ -29,11 +37,27 @@ function App() {
                 <Route path="exams/:examId/questions" element={<AdminQuestions />} />
             </Route>
 
-            <Route path="/student" element={<StudentLayout />}>
-            <Route path="dashboard" element={<StudentDashboard />} />
-            <Route path="results" element={<StudentResults />} />
-          </Route>
-          <Route path="/student/exam/:examId" element={<StudentExam />} />
+            <Route
+                path="/student"
+                element={
+                    <ProtectedRoute role="student">
+                        <StudentLayout />
+                    </ProtectedRoute>
+                }
+            >
+                <Route path="dashboard" element={<StudentDashboard />} />
+                <Route path="results" element={<StudentResults />} />
+            </Route>
+
+            <Route
+                path="/student/exam/:examId"
+                element={
+                    <ProtectedRoute role="student">
+                        <StudentExam />
+                    </ProtectedRoute>
+                }
+            />
+
             <Route path="*" element={<Navigate to="/login" />} />
         </Routes>
     );
