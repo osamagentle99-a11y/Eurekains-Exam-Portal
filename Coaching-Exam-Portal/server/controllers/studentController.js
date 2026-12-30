@@ -102,24 +102,42 @@ const getStudentById = async (req, res) => {
 // Student Update karna (sirf Admin)
 const updateStudent = async (req, res) => {
     try {
-        const { name, rollNumber, email, phone, className, isActive } = req.body;
+        const { name, rollNumber, email, phone, className, isActive, password } = req.body;
+
+        const studentExists = await Student.findOne({
+            _id: { $ne: req.params.id },
+            $or: [{ email }, { rollNumber }],
+        });
+
+        if (studentExists) {
+            return res.status(400).json({
+                success: false,
+                message: "This email or roll number already exists",
+            });
+        }
+
+        const updateData = { name, rollNumber, email, phone, className, isActive };
+
+        if (password) {
+            updateData.password = await bcrypt.hash(password, 10);
+        }
 
         const student = await Student.findByIdAndUpdate(
             req.params.id,
-            { name, rollNumber, email, phone, className, isActive },
-            { new: true, runValidators: true }
+            updateData,
+            { returnDocument: "after", runValidators: true }
         ).select("-password");
 
         if (!student) {
             return res.status(404).json({
                 success: false,
-                message: "Student nahi mila",
+                message: "Student not found",
             });
         }
 
         res.status(200).json({
             success: true,
-            message: "Student update ho gaya",
+            message: "Student updated successfully",
             student,
         });
     } catch (error) {
@@ -216,6 +234,7 @@ const loginStudent = async (req, res) => {
         });
     }
 };
+
 // Student Profile (sirf login wala student dekh sakta hai)
 const getStudentProfile = async (req, res) => {
     res.status(200).json({

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, CheckCircle2, Pencil } from "lucide-react";
 import api from "../services/api";
 import "../styles/AdminPages.css";
 
@@ -11,6 +11,7 @@ function AdminQuestions() {
     const [exam, setExam] = useState(null);
     const [questions, setQuestions] = useState([]);
     const [showForm, setShowForm] = useState(false);
+    const [editingQuestion, setEditingQuestion] = useState(null);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
@@ -51,32 +52,81 @@ function AdminQuestions() {
         setForm({ ...form, options: newOptions });
     };
 
-    const handleAddQuestion = async (e) => {
-        e.preventDefault();
-        setError("");
-        setSuccess("");
-        setLoading(true);
+    const resetForm = () => {
+        setEditingQuestion(null);
+        setShowForm(false);
+        setForm({
+            questionText: "",
+            options: ["", "", "", ""],
+            correctOption: 0,
+            marks: 5,
+        });
+    };
 
-        try {
-            await api.post("/questions", {
-                examId,
-                questionText: form.questionText,
-                options: form.options,
-                correctOption: Number(form.correctOption),
-                marks: Number(form.marks),
-            });
-
-            setSuccess("Question added successfully.");
-            setShowForm(false);
+    const handleAddClick = () => {
+        if (showForm && !editingQuestion) {
+            resetForm();
+        } else {
+            setEditingQuestion(null);
             setForm({
                 questionText: "",
                 options: ["", "", "", ""],
                 correctOption: 0,
                 marks: 5,
             });
+            setShowForm(true);
+        }
+    };
+
+    const handleEdit = (question) => {
+        setEditingQuestion(question);
+        setError("");
+        setSuccess("");
+        setForm({
+            questionText: question.questionText || "",
+            options: [...question.options],
+            correctOption: question.correctOption,
+            marks: question.marks,
+        });
+        setShowForm(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError("");
+        setSuccess("");
+        setLoading(true);
+
+        try {
+            if (editingQuestion) {
+                await api.put(`/questions/${editingQuestion._id}`, {
+                    questionText: form.questionText,
+                    options: form.options,
+                    correctOption: Number(form.correctOption),
+                    marks: Number(form.marks),
+                });
+
+                setSuccess("Question updated successfully.");
+            } else {
+                await api.post("/questions", {
+                    examId,
+                    questionText: form.questionText,
+                    options: form.options,
+                    correctOption: Number(form.correctOption),
+                    marks: Number(form.marks),
+                });
+
+                setSuccess("Question added successfully.");
+            }
+
+            resetForm();
             loadQuestions();
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to add question.");
+            setError(
+                err.response?.data?.message ||
+                (editingQuestion ? "Failed to update question." : "Failed to add question.")
+            );
         } finally {
             setLoading(false);
         }
@@ -113,11 +163,11 @@ function AdminQuestions() {
                 <div>
                     <h1>{exam ? exam.title : "Questions"}</h1>
                     <p>
-                        Total {questions.length} sawal, {totalQuestionMarks} marks
-                        {exam ? ` / Exam ke total ${exam.totalMarks} marks` : ""}
+                        Total {questions.length} questions, {totalQuestionMarks} marks
+                        {exam ? ` / Exam total ${exam.totalMarks} marks` : ""}
                     </p>
                 </div>
-                <button className="primary-button" onClick={() => setShowForm(!showForm)}>
+                <button className="primary-button" onClick={handleAddClick}>
                     <Plus size={19} /> Add Question
                 </button>
             </div>
@@ -126,8 +176,8 @@ function AdminQuestions() {
             {success && <div className="page-success">{success}</div>}
 
             {showForm && (
-                <form className="form-card" onSubmit={handleAddQuestion}>
-                    <h2>Add New Question</h2>
+                <form className="form-card" onSubmit={handleSubmit}>
+                    <h2>{editingQuestion ? "Edit Question" : "Add New Question"}</h2>
 
                     <div className="form-field" style={{ marginBottom: "18px" }}>
                         <label>Question</label>
@@ -151,7 +201,7 @@ function AdminQuestions() {
                                     onChange={(e) =>
                                         handleOptionChange(index, e.target.value)
                                     }
-                                    placeholder={`Option ${index + 1} likhen`}
+                                    placeholder={`Enter Option ${index + 1}`}
                                     required
                                 />
                                 <label className="correct-radio">
@@ -183,12 +233,14 @@ function AdminQuestions() {
 
                     <div className="form-actions">
                         <button className="primary-button" disabled={loading}>
-                            {loading ? "Working..." : "Save Question"}
+                            {loading
+                                ? editingQuestion ? "Updating..." : "Adding..."
+                                : editingQuestion ? "Update Question" : "Save Question"}
                         </button>
                         <button
                             type="button"
                             className="cancel-button"
-                            onClick={() => setShowForm(false)}
+                            onClick={resetForm}
                         >
                             Cancel
                         </button>
@@ -211,7 +263,16 @@ function AdminQuestions() {
                                 <span className="badge">{question.marks} Marks</span>
                                 <button
                                     className="delete-button"
+                                    style={{ color: "#7a0c24" }}
+                                    onClick={() => handleEdit(question)}
+                                    title="Edit Question"
+                                >
+                                    <Pencil size={18} />
+                                </button>
+                                <button
+                                    className="delete-button"
                                     onClick={() => handleDelete(question)}
+                                    title="Delete Question"
                                 >
                                     <Trash2 size={18} />
                                 </button>

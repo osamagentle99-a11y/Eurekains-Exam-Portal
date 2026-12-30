@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
 import api from "../services/api";
 import "../styles/AdminPages.css";
 
@@ -7,6 +7,7 @@ function AdminStudents() {
     const [students, setStudents] = useState([]);
     const [classes, setClasses] = useState([]);
     const [showForm, setShowForm] = useState(false);
+    const [editingStudent, setEditingStudent] = useState(null);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
@@ -52,16 +53,24 @@ function AdminStudents() {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
 
-    const handleAddStudent = async (e) => {
-        e.preventDefault();
-        setError("");
-        setSuccess("");
-        setLoading(true);
+    const resetForm = () => {
+        setEditingStudent(null);
+        setShowForm(false);
+        setForm({
+            name: "",
+            rollNumber: "",
+            email: "",
+            password: "",
+            phone: "",
+            className: classes[0]?.name || "",
+        });
+    };
 
-        try {
-            await api.post("/students", form);
-            setSuccess("Student added successfully.");
-            setShowForm(false);
+    const handleAddClick = () => {
+        if (showForm && !editingStudent) {
+            resetForm();
+        } else {
+            setEditingStudent(null);
             setForm({
                 name: "",
                 rollNumber: "",
@@ -70,9 +79,54 @@ function AdminStudents() {
                 phone: "",
                 className: classes[0]?.name || "",
             });
+            setShowForm(true);
+        }
+    };
+
+    const handleEdit = (student) => {
+        setEditingStudent(student);
+        setError("");
+        setSuccess("");
+        setForm({
+            name: student.name || "",
+            rollNumber: student.rollNumber || "",
+            email: student.email || "",
+            password: "",
+            phone: student.phone || "",
+            className: student.className || classes[0]?.name || "",
+        });
+        setShowForm(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError("");
+        setSuccess("");
+        setLoading(true);
+
+        try {
+            if (editingStudent) {
+                const updateData = { ...form };
+
+                if (!updateData.password) {
+                    delete updateData.password;
+                }
+
+                await api.put(`/students/${editingStudent._id}`, updateData);
+                setSuccess("Student updated successfully.");
+            } else {
+                await api.post("/students", form);
+                setSuccess("Student added successfully.");
+            }
+
+            resetForm();
             loadStudents();
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to add student.");
+            setError(
+                err.response?.data?.message ||
+                (editingStudent ? "Failed to update student." : "Failed to add student.")
+            );
         } finally {
             setLoading(false);
         }
@@ -80,17 +134,17 @@ function AdminStudents() {
 
     const handleDelete = async (student) => {
         const confirmDelete = window.confirm(
-            `Kya aap ${student.name} Are you sure you want to delete?`
+            `Are you sure you want to delete ${student.name}?`
         );
 
         if (!confirmDelete) return;
 
         try {
             await api.delete(`/students/${student._id}`);
-            setSuccess("Student delete Succesfully");
+            setSuccess("Student deleted successfully.");
             loadStudents();
         } catch (err) {
-            setError(err.response?.data?.message || "Failed To delete Student");
+            setError(err.response?.data?.message || "Failed to delete student.");
         }
     };
 
@@ -101,7 +155,7 @@ function AdminStudents() {
                     <h1>Students</h1>
                     <p>Total {students.length} students available.</p>
                 </div>
-                <button className="primary-button" onClick={() => setShowForm(!showForm)}>
+                <button className="primary-button" onClick={handleAddClick}>
                     <Plus size={19} /> Add Student
                 </button>
             </div>
@@ -110,13 +164,13 @@ function AdminStudents() {
             {success && <div className="page-success">{success}</div>}
 
             {showForm && (
-                <form className="form-card" onSubmit={handleAddStudent}>
-                    <h2>Add New Student</h2>
+                <form className="form-card" onSubmit={handleSubmit}>
+                    <h2>{editingStudent ? "Edit Student" : "Add New Student"}</h2>
 
                     <div className="form-grid">
                         <div className="form-field">
                             <label>Student Name</label>
-                            <input name="name" value={form.name} onChange={handleChange} placeholder="Enter Stuednt Name" required />
+                            <input name="name" value={form.name} onChange={handleChange} placeholder="Enter Student Name" required />
                         </div>
 
                         <div className="form-field">
@@ -130,8 +184,15 @@ function AdminStudents() {
                         </div>
 
                         <div className="form-field">
-                            <label>Password</label>
-                            <input type="text" name="password" value={form.password} onChange={handleChange} placeholder="student123" required />
+                            <label>{editingStudent ? "New Password (Optional)" : "Password"}</label>
+                            <input
+                                type="text"
+                                name="password"
+                                value={form.password}
+                                onChange={handleChange}
+                                placeholder={editingStudent ? "Leave blank to keep old password" : "student123"}
+                                required={!editingStudent}
+                            />
                         </div>
 
                         <div className="form-field">
@@ -153,9 +214,11 @@ function AdminStudents() {
 
                     <div className="form-actions">
                         <button className="primary-button" disabled={loading}>
-                            {loading ? "Adding..." : "Save Student"}
+                            {loading
+                                ? editingStudent ? "Updating..." : "Adding..."
+                                : editingStudent ? "Update Student" : "Save Student"}
                         </button>
-                        <button type="button" className="cancel-button" onClick={() => setShowForm(false)}>
+                        <button type="button" className="cancel-button" onClick={resetForm}>
                             Cancel
                         </button>
                     </div>
@@ -164,7 +227,7 @@ function AdminStudents() {
 
             <div className="table-card">
                 {students.length === 0 ? (
-                    <p className="empty-text">No student available yet..</p>
+                    <p className="empty-text">No student available yet.</p>
                 ) : (
                     <table className="data-table">
                         <thead>
@@ -186,7 +249,15 @@ function AdminStudents() {
                                     <td>{student.email}</td>
                                     <td>{student.phone || "-"}</td>
                                     <td>
-                                        <button className="delete-button" onClick={() => handleDelete(student)}>
+                                        <button
+                                            className="delete-button"
+                                            style={{ marginRight: "8px", color: "#7a0c24" }}
+                                            onClick={() => handleEdit(student)}
+                                            title="Edit Student"
+                                        >
+                                            <Pencil size={18} />
+                                        </button>
+                                        <button className="delete-button" onClick={() => handleDelete(student)} title="Delete Student">
                                             <Trash2 size={18} />
                                         </button>
                                     </td>

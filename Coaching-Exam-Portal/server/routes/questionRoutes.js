@@ -11,7 +11,7 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-// Ye sare routes sirf Admin ke liye hain
+// All these routes are for Admin only
 router.post("/", protect, createQuestion);
 router.get("/exam/:examId", protect, getQuestionsByExam);
 router.get("/:id", protect, getQuestionById);
